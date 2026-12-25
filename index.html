@@ -2458,7 +2458,7 @@ const Q=[
 {t:"Kerstweetje",q:"Welk land schenkt Londen elk jaar de grote kerstboom op Trafalgar Square?",a:["Zweden","Finland","Canada","Noorwegen"],c:3,info:"Als dank voor de Britse hulp in de Tweede Wereldoorlog."},
 {k:1,t:"Kinderluistervraag",q:"Hoe heet dit nummer?",m:{term:"Kinderen voor Kinderen Baila bailalaa",artist:"kinderen voor kinderen",title:"baila",max:15},a:["🌍 Hallo wereld","💃 Baila bailalaa","🌱 Gi-ga-groen","🏝️ Op een onbewoond eiland"],c:1,info:"Kinderen voor Kinderen – Baila bailalaa"},
 {t:"TV 2026",q:"Wie was de Mol in Wie is de Mol? 2026?",a:["Bram Krikke","Daan Boom","Quinty Misiedjan","Rik van de Westelaken"],c:1,info:"Daan Boom was de Mol, Bram Krikke won."},
-{t:"Muziek",q:"Welk nummer is dit?",m:{term:"Flemming Metejoor Niet nodig",artist:"flemming",title:"niet nodig"},a:["Niet nodig","Automatisch","Paracetamollen","Amsterdam"],c:0,info:"Flemming & Metejoor – Niet nodig"},
+{t:"Muziek",q:"Welk nummer is dit?",m:{term:"Flemming Metejoor Niet nodig",artist:"flemming",title:"niet nodig",alt:["Metejoor Niet nodig","Metejoor"]},a:["Niet nodig","Automatisch","Paracetamollen","Amsterdam"],c:0,info:"Flemming & Metejoor – Niet nodig"},
 {k:1,t:"Kindervraag",q:"Welk dier slaapt ondersteboven?",big:"😴",a:["🦉 Uil","🦇 Vleermuis","🦔 Egel","🐿️ Eekhoorn"],c:1},
 {t:"Nieuws 2026",q:"In welke plaats vierde de koninklijke familie Koningsdag 2026?",a:["Sneek","Dokkum","Franeker","Harlingen"],c:1},
 {t:"Sport 2026",q:"Hoeveel gouden medailles won Nederland op de Winterspelen in Milaan?",a:["6","8","10","12"],c:2,info:"Tien keer goud: een Nederlands record op Winterspelen."},
@@ -2561,17 +2561,25 @@ function host(){
   function next(){stopSound();if(S.qi>=Q.length-1)S.phase="end";else{S.qi++;S.phase="question"}commit()}
 
   // Muziek: officiële previews van 30 seconden via Apple (JSONP, werkt ook op iPad)
-  function fetchTrack(i){
-    const m=Q[i].m,cb="it"+i+"_"+rnd(4),s=document.createElement("script");
-    tracks[i]={state:"laden"};
-    const done=url=>{tracks[i]=url?{state:"ok",url}:{state:"fout"};delete window[cb];s.remove();render()};
+  // Probeert meerdere zoekopdrachten (ook de Belgische winkel) tot er een fragment is
+  function fetchTrack(i,n=0){
+    const m=Q[i].m;
+    const tries=[[m.term,"nl"],[m.term,"be"],[m.title+" "+m.artist,"nl"],[m.title,"nl"],[m.title,"be"],...(m.alt||[]).map(t=>[t,"nl"])];
+    if(n>=tries.length){tracks[i]={state:"fout"};render();return}
+    const cb="it"+i+"_"+rnd(4),s=document.createElement("script");
+    tracks[i]={state:"laden"};let klaar=false;
+    const done=url=>{
+      if(klaar)return;klaar=true;window[cb]=()=>{};s.remove();
+      if(url){tracks[i]={state:"ok",url};render()}else setTimeout(()=>fetchTrack(i,n+1),400);
+    };
+    const norm=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]/g,"");
     window[cb]=d=>{
-      const hit=(d.results||[]).find(r=>r.previewUrl&&r.artistName.toLowerCase().includes(m.artist)&&r.trackName.toLowerCase().includes(m.title)&&!/karaoke|instrumental|tribute/i.test(r.trackName+r.collectionName));
+      const hit=(d.results||[]).find(r=>r.previewUrl&&norm(r.artistName).includes(norm(m.artist))&&norm(r.trackName).includes(norm(m.title))&&!/karaoke|instrumental|tribute/i.test(r.trackName+r.collectionName));
       done(hit&&hit.previewUrl);
     };
     s.onerror=()=>done(null);
-    setTimeout(()=>{if(tracks[i].state==="laden")done(null)},10000);
-    s.src="https://itunes.apple.com/search?media=music&entity=song&limit=25&country=nl&term="+encodeURIComponent(m.term)+"&callback="+cb;
+    setTimeout(()=>done(null),7000);
+    s.src="https://itunes.apple.com/search?media=music&entity=song&limit=50&country="+tries[n][1]+"&term="+encodeURIComponent(tries[n][0])+"&callback="+cb;
     document.body.appendChild(s);
   }
   function play(i){
@@ -2648,7 +2656,7 @@ function host(){
     if(d==="start"&&Object.keys(S.players).length){stopSound();S.phase="question";S.qi=0;S.ans={};commit()}
     else if(d==="test"){const i=mus.find(i=>tracks[i]?.state==="ok");if(i===undefined)alert("Muziek is nog niet geladen.");else play(i)}
     else if(d==="play")play(S.qi);
-    else if(d==="retry"){mus.filter(i=>tracks[i]?.state!=="ok").forEach(fetchTrack);render()}
+    else if(d==="retry"){mus.filter(i=>tracks[i]?.state!=="ok").forEach(k=>fetchTrack(k));render()}
     else if(d==="speak")speak();
     else if(d==="reveal")reveal();
     else if(d==="next")next();
