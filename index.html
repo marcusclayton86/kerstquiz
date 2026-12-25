@@ -95,6 +95,9 @@ body.home main{position:relative;z-index:1;text-align:center;padding:clamp(128px
 body.home .alert{display:inline-block}
 @media (max-width:760px){.join{flex-direction:column}}
 @media (prefers-reduced-motion:reduce){.sleigh,.b{animation:none}.sleigh{left:4vw}}
+#count{position:fixed;left:0;right:0;top:0;bottom:80px;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b1a40;color:#fff}
+#count p{font-size:clamp(24px,4vw,48px);font-weight:700}
+#count strong{font-size:clamp(140px,40vh,340px);line-height:1.05;color:#ffd15c;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -2529,7 +2532,7 @@ function host(){
       const a=S.ans[S.qi]||(S.ans[S.qi]={});
       if(a[m.pid]===undefined)a[m.pid]=m.choice;
       const waiting=eligible().filter(id=>a[id]===undefined);
-      if(!waiting.length){reveal();return}
+      if(!waiting.length){reveal();autoNext();return}
     }else return;
     commit();
   }
@@ -2556,9 +2559,22 @@ function host(){
     client.publish(topic()+"/state",JSON.stringify(st),{retain:true,qos:1});
   }
   function commit(){save("kq-host",S);publish();render()}
+  // Iedereen heeft geantwoord: 5 seconden het antwoord, dan 3-2-1 en door
+  let timers=[];
+  function clearAuto(){timers.forEach(clearTimeout);timers=[];document.getElementById("count")?.remove()}
+  function autoNext(){
+    clearAuto();
+    const label=S.qi>=Q.length-1?"De uitslag in":"Volgende vraag in";
+    [3,2,1].forEach((n,k)=>timers.push(setTimeout(()=>{
+      let el=document.getElementById("count");
+      if(!el){el=document.createElement("div");el.id="count";document.body.appendChild(el)}
+      el.innerHTML=`<p>${label}</p><strong>${n}</strong>`;
+    },5000+k*1000)));
+    timers.push(setTimeout(next,8000));
+  }
   function stopSound(){audio.pause();try{speechSynthesis.cancel()}catch(e){}}
   function reveal(){stopSound();S.phase="reveal";commit()}
-  function next(){stopSound();if(S.qi>=Q.length-1)S.phase="end";else{S.qi++;S.phase="question"}commit()}
+  function next(){clearAuto();stopSound();if(S.qi>=Q.length-1)S.phase="end";else{S.qi++;S.phase="question"}commit()}
 
   // Muziek: officiële previews van 30 seconden via Apple (JSONP, werkt ook op iPad)
   // Probeert meerdere zoekopdrachten (ook de Belgische winkel) tot er een fragment is
@@ -2661,7 +2677,8 @@ function host(){
     else if(d==="reveal")reveal();
     else if(d==="next")next();
     else if(d==="stop"){
-      if(!confirm("Stoppen en de winnaar bekendmaken?"))return;
+      clearAuto();
+      if(!confirm("Stoppen en de winnaar bekendmaken?")){if(S.phase==="reveal")autoNext();return}
       stopSound();
       // Een nog niet onthulde vraag telt niet mee
       if(S.phase==="question"){delete S.ans[S.qi];S.qi=Math.max(0,S.qi-1);S.resume=S.qi+(S.qi===0&&!S.ans[0]?0:1)}else S.resume=S.qi+1;
