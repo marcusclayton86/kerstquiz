@@ -2582,12 +2582,12 @@ function host(){
       let el=document.getElementById("count");
       if(!el){el=document.createElement("div");el.id="count";document.body.appendChild(el)}else el.className="tick";
       el.innerHTML=`<p>${label}</p><strong>${n}</strong>`;
-    },5000+k*1000)));
-    timers.push(setTimeout(next,8000));
+    },3000+k*1000)));
+    timers.push(setTimeout(next,6000));
   }
   function stopSound(){audio.pause();try{speechSynthesis.cancel()}catch(e){}}
   function reveal(){stopSound();S.phase="reveal";commit()}
-  function next(){clearAuto();stopSound();if(S.qi>=Q.length-1)S.phase="end";else{S.qi++;S.phase="question"}commit()}
+  function next(){clearAuto();stopSound();if(S.qi>=Q.length-1)S.phase="end";else{S.qi++;S.phase="question"}commit();autoPlay()}
 
   // Muziek: officiële previews van 30 seconden via Apple (JSONP, werkt ook op iPad)
   // Probeert meerdere zoekopdrachten (ook de Belgische winkel) tot er een fragment is
@@ -2599,7 +2599,7 @@ function host(){
     tracks[i]={state:"laden"};let klaar=false;
     const done=url=>{
       if(klaar)return;klaar=true;window[cb]=()=>{};s.remove();
-      if(url){tracks[i]={state:"ok",url};render()}else setTimeout(()=>fetchTrack(i,n+1),400);
+      if(url){tracks[i]={state:"ok",url};render();if(S.qi===i&&unlocked)autoPlay()}else setTimeout(()=>fetchTrack(i,n+1),400);
     };
     const norm=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]/g,"");
     window[cb]=d=>{
@@ -2613,9 +2613,13 @@ function host(){
   }
   function play(i){
     if(tracks[i]?.state!=="ok")return;
-    if(!audio.paused){audio.pause();return}
+    if(!audio.paused&&audio.src===tracks[i].url){audio.pause();return}
     limit=Q[i].m.max||30;audio.src=tracks[i].url;audio.play().catch(()=>{});
   }
+  // Eén tik (Start) geeft de iPad toestemming om daarna zelf geluid af te spelen
+  let unlocked=false;
+  function unlock(){if(unlocked)return;unlocked=true;audio.src="data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";audio.play().catch(()=>{unlocked=false})}
+  function autoPlay(){if(S.phase==="question"&&Q[S.qi].m){audio.pause();play(S.qi)}}
   function speak(){
     const q=Q[S.qi];
     const u=new SpeechSynthesisUtterance(q.q+" "+q.a.map(x=>x.replace(/[^\p{L}\p{N} ]/gu,"")).join(". "));
@@ -2682,13 +2686,13 @@ function host(){
     const d=e.target.closest("[data-do]")?.dataset.do;if(!d)return;
     wake();
     const mus=Q.map((x,i)=>x.m?i:null).filter(i=>i!==null);
-    if(d==="start"&&Object.keys(S.players).length){stopSound();S.phase="question";S.qi=0;S.ans={};commit()}
+    if(d==="start"&&Object.keys(S.players).length){stopSound();S.phase="question";S.qi=0;S.ans={};unlock();commit();autoPlay()}
     else if(d==="test"){const i=mus.find(i=>tracks[i]?.state==="ok");if(i===undefined)alert("Muziek is nog niet geladen.");else play(i)}
     else if(d==="play")play(S.qi);
     else if(d==="retry"){mus.filter(i=>tracks[i]?.state!=="ok").forEach(k=>fetchTrack(k));render()}
     else if(d==="speak")speak();
-    else if(d==="reveal")reveal();
-    else if(d==="next")next();
+    else if(d==="reveal"){unlock();reveal()}
+    else if(d==="next"){unlock();next()}
     else if(d==="stop"){
       clearAuto();
       if(!confirm("Stoppen en de winnaar bekendmaken?")){if(S.phase==="reveal")autoNext();return}
@@ -2697,7 +2701,7 @@ function host(){
       if(S.phase==="question"){delete S.ans[S.qi];S.qi=Math.max(0,S.qi-1);S.resume=S.qi+(S.qi===0&&!S.ans[0]?0:1)}else S.resume=S.qi+1;
       S.phase="end";commit();
     }
-    else if(d==="resume"){S.qi=Math.min(S.resume??S.qi+1,Q.length-1);S.phase="question";commit()}
+    else if(d==="resume"){S.qi=Math.min(S.resume??S.qi+1,Q.length-1);S.phase="question";unlock();commit();autoPlay()}
     else if(d==="clear"){if(confirm("Alle spelers verwijderen?")){S.players={};commit()}}
     else if(d==="again"){if(confirm("Nieuw spel? De scores worden gewist, spelers blijven.")){S.phase="lobby";S.qi=0;S.ans={};commit()}}
   });
