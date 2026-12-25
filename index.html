@@ -95,9 +95,22 @@ body.home main{position:relative;z-index:1;text-align:center;padding:clamp(128px
 body.home .alert{display:inline-block}
 @media (max-width:760px){.join{flex-direction:column}}
 @media (prefers-reduced-motion:reduce){.sleigh,.b{animation:none}.sleigh{left:4vw}}
-#count{position:fixed;left:0;right:0;top:0;bottom:80px;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b1a40;color:#fff}
-#count p{font-size:clamp(24px,4vw,48px);font-weight:700}
-#count strong{font-size:clamp(140px,40vh,340px);line-height:1.05;color:#ffd15c;font-variant-numeric:tabular-nums}
+#count{position:fixed;left:0;right:0;top:0;bottom:80px;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(8,18,48,.62);color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.6);animation:fade .35s ease-out}
+#count.tick{animation:none}
+#count p{font-size:clamp(24px,4vw,48px);font-weight:800}
+#count strong{font-size:clamp(140px,40vh,340px);line-height:1.05;color:#ffd15c;font-variant-numeric:tabular-nums;animation:drop .5s cubic-bezier(.2,1.5,.4,1)}
+@keyframes fade{from{opacity:0}}
+@keyframes drop{from{transform:scale(1.5);opacity:0}}
+.opt.good{background:#ffd15c;border-color:#ffd15c;color:#121c33;overflow:visible;z-index:1;transform:scale(1.04);animation:pop .8s cubic-bezier(.2,1.6,.4,1),ring 1.2s .6s ease-out 3}
+.opt.good>b{background:#121c33;color:#ffd15c}
+.opt.good>span{font-size:1.18em;font-weight:800}
+.opt.good>em{color:#121c33;font-weight:800;font-size:1.25em}
+.opt.good>i{display:none}
+.opt.dim{opacity:.4;transform:scale(.97)}
+.opt.dim>span,.opt.dim>b{opacity:1}
+@keyframes pop{0%{transform:scale(.9)}55%{transform:scale(1.1)}100%{transform:scale(1.04)}}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(232,170,30,.85)}100%{box-shadow:0 0 0 28px rgba(232,170,30,0)}}
+@media (prefers-reduced-motion:reduce){.opt.good,#count,#count strong{animation:none}}
 </style>
 </head>
 <body>
@@ -2567,7 +2580,7 @@ function host(){
     const label=S.qi>=Q.length-1?"De uitslag in":"Volgende vraag in";
     [3,2,1].forEach((n,k)=>timers.push(setTimeout(()=>{
       let el=document.getElementById("count");
-      if(!el){el=document.createElement("div");el.id="count";document.body.appendChild(el)}
+      if(!el){el=document.createElement("div");el.id="count";document.body.appendChild(el)}else el.className="tick";
       el.innerHTML=`<p>${label}</p><strong>${n}</strong>`;
     },5000+k*1000)));
     timers.push(setTimeout(next,8000));
